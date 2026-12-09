@@ -1,0 +1,23 @@
+
+Buenos días,
+
+Ayer aprendimos a construir un árbol de clasificación. Un buen árbol de clasificación predice bien aunque no ajuste bien los datos de estimación. Si un árbol está demasiado ajustado a los datos de estimación, es probable que no haga buenas predicciones en los datos de evaluación. Igual que un traje hecho a medida no sirve para otra persona que no sea aquel a quien tomaron las medidas.
+
+Antes del próximo martes, os pido que apliquéis lo aprendido:
+
+Exploraremos un problema de negocio concreto, con datos reales: Spotify quiere identificar canciones adecuadas para playlists deportivas. Una canción se considera deportiva cuando presenta un nivel elevado de energía. ¿Podemos predecir si una canción es adecuada para una playlist deportiva utilizando otras características
+musicales?
+Cread un árbol de clasificación usando la base de datos "spotify_sport.cvs" (disponible en Aula Digital).
+Tenéis a vuestra disposición (también en Aula Digital): (i) Las diapositivas de clase; (ii) el código de R que replica todo lo que vimos en clase para un ejemplo sencillo; y (iii) código que sirve de ejemplo para dividir una base de datos en grupo de estimación (o entrenamiento) y grupo de evaluación (o prueba).
+Interpretad los resultados.
+¿Qué estructura tiene el árbol?
+¿Qué variable aparece en la raíz del árbol?
+¿Qué significa esa primera división?
+¿Qué características tienen las canciones clasificadas como Sport?
+¿Qué características tienen las canciones clasificadas como NoSport?
+¿Qué variables parecen más importantes para identificar canciones deportivas?
+Compare el accuracy en el grupo de estimación con el accuracy en el grupo evaluación. ¿Hay evidencia de sobreajuste?
+Usad el buzón de entrega (en Aula Digital) para subir un informe individual. Utiliza el formato que prefieras: Word, html, o Markdown.
+Saludos,
+
+Tomás

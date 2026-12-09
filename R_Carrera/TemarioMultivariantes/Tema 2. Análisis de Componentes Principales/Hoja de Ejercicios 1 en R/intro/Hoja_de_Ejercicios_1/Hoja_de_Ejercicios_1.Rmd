@@ -1,0 +1,242 @@
+---
+title: "Hoja de Ejercicios 1"
+author: ""
+date: "11/2022"
+output:
+  html_document: default
+  pdf_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+<center style="color: green;font-size: 150%">
+__Ejercicios sobre Componentes Principales__
+</center>
+
+<center style="color: green;font-size: 150%">
+__Ejercicio 1: Polución__
+</center>
+
+Para contestar esta pregunta, consulta el archivo "polución aérea-Jobsonn.pdf" con las definiciones de las variables.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+load("polucion.RData")
+datos = datos[,-1]
+```
+
+(1.1) Calcula la matriz de correlación. Redondea los valores hasta dos decimales. ¿Se recomienda el análisis de componentes principales para estos datos?
+```{r}
+
+```
+
+(1.2) Haz un análisis de CP. Presenta el gráfico de sedimentación de las varianzas y la
+tabla de la varianza explicada por cada componente principal.
+```{r}
+
+```
+
+(1.3) Basándose en los resultados arriba, ¿cuántos componentes utilizarás? Presenta la 
+matriz de los componentes seleccionados. Comente los resultados.
+```{r}
+
+```
+(1.4) Calcule las comunalidades. Comente los resultados. Interpreta la representatividad de las variables en los CP. ¿Convendría añadir más componentes principales? Selecciona el número óptimo de componentes principales.
+```{r}
+
+```
+(1.5) Calcule la matriz de correlación entre los componentes y las variables. Interpreta los componentes obtenidos. ¿Cuál es su intuición económica?
+```{r}
+
+```
+(1.6) Crea una matriz de varianza explicada de los CP con las siguientes columnas: (i) Varianza del CP; (ii) % de la Varianza Total; y (iii) % Acumulado de la Varianza Total. Nómbrala de <<V>>. Asigna los nombres de las columnas de <<V>> mediante el comando "colnames".
+```{r}
+
+```
+(1.7) Crea una matriz con la correlación de los CP en la primear columna y sus comunalidades en la última columna. Nómbrala de "PC"
+```{r}
+
+```
+(1.8) Exporta los resultados a un archivo de Excel. Nombra el archivo en Excel de <<Resultados_EJ1.xlsx>>.
+```{r}
+library(openxlsx)
+
+```
+
+
+<center style="color: green;font-size: 150%">
+__Ejercicio 2: Opinión y Política Fiscal -  Pregunta P.1__
+</center>
+
+Para contestar esta pregunta, consulta el archivo "opinión y política fiscal.pdf" con las preguntas de la P.1 de la encuesta. Se analizará la Pregunta "P.1" del cuestionario "Opinión y Política Fiscal". ¿En qué medida está Ud. satisfecho/a con esta serie de aspectos de
+su vida? Utilice una escala de 0 a 10 donde el 0 significa que está "completamente insatisfecho/a" y el 10 que está "completamente satisfecho/a". En las variables de P101 (columna 12) a P105 (columna 15) elimina todos los caracteres que no sean numéricos. Reemplaza "Completamente satisfecho/a" por "" (nada)
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+load("opinion_y_pol_fiscal.RData")
+datos = dataset
+# En las variables de P101 (columna 12) a P105 (columna 15) elimina todos los caracteres
+# que no sean numéricos:
+# Reemplaza "Completamente satisfecho/a" por "" (nada):
+datos[,12:15] <- lapply(datos[,12:15], function(x) gsub("Completamente satisfecho/a", "",x))
+datos[,12:15] <- lapply(datos[,12:15], function(x) gsub("\\D+", "",x))
+# Transforma los valores en numéricos
+datos = datos[,12:15]
+for (i in 1:length(datos)){
+  datos[,i] = as.numeric(datos[,i])
+}
+```
+
+(2.1) Calcula la matriz de correlación. ¿Por qué hay muchos NAs? Modifica algún parámetro de la función `cor()` para corregir este problema.  Redondea los valores hasta dos decimales. ¿Se recomienda el análisis de componentes principales para estos datos?
+```{r}
+
+```
+
+(2.2) Haz un análisis de CP. Presenta el gráfico de sedimentación de las varianzas y la
+tabla de la varianza explicada por cada componente principal.
+```{r}
+
+```
+
+(2.3) Basándose en los resultados arriba, ¿cuántos componentes utilizarás? Presenta la 
+matriz de los componentes seleccionados. Comente los resultados.
+```{r}
+
+```
+(2.4) Calcule las comunalidades. Interpreta la representatividad de las variables en los CP. ¿Convendría añadir más componentes principales? Selecciona el número óptimo de componentes principales.
+```{r}
+
+```
+(2.5) Calcule la matriz de correlación entre los componentes y las variables. Interpreta los componentes obtenidos. ¿Cuál es su intuición económica?
+```{r}
+
+```
+(2.6) Crea una matriz de varianza explicada de los CP con las siguientes columnas: (i) Varianza del CP; (ii) % de la Varianza Total; y (iii) % Acumulado de la Varianza Total. Nómbrala de <<V>>. Asigna los nombres de las columnas de <<V>> mediante el comando "colnames". Crea una matriz con la correlación de los CP en la primera columna y sus comunalidades en la última columna. Nómbrala de "PC". Exporta los resultados a un archivo de Excel. Nombra el archivo en Excel de <<Resultados_EJ2.xlsx>>.
+```{r}
+
+library(openxlsx)
+
+```
+
+<center style="color: green;font-size: 150%">
+__Ejercicios sobre Análisis Factorial de Correlaciones__
+</center>
+
+<center style="color: green;font-size: 150%">
+__Ejercicio 3: Satisfacción-Insatisfacción__
+</center>
+
+Para contestar esta pregunta, consulta el archivo "sastifaccion-insatisfaccion.pdf" con la definición de las preguntas de la encuesta Q.15.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+load("satisfaccion-insatisfaccion.RData")
+datos <- f
+
+datos[,1:24] <- lapply(datos[,1:24], function(x) gsub("1=nada satisfecho", "1",x))
+datos[,1:24] <- lapply(datos[,1:24], function(x) gsub("2=poco satisfecho", "2",x))
+datos[,1:24] <- lapply(datos[,1:24], function(x) gsub("3=regularmente satisfecho", "3",x))
+datos[,1:24] <- lapply(datos[,1:24], function(x) gsub("4=satisfecho", "4",x))
+datos[,1:24] <- lapply(datos[,1:24], function(x) gsub("5=muy satisfecho", "5",x))
+
+for (i in 1:24){
+   datos[,i] <- as.numeric(datos[,i])
+}
+datos <- datos[,1:24]
+library(psych)
+library(GPArotation)
+library(nFactors)
+```
+
+(3.1) Calcula la matriz de correlación.¿Por qué hay muchos NAs? Modifica algún parámetro de la función `cor()` para corregir este problema. Haz un diagrama de calor de las correlaciones ("heatmap"):
+```{r}
+
+```
+
+(3.2) Calcula el estadístico de KMO total y por cada variable y el contraste de esfericidad de Bartlett. Valore a priori el análisis factorial para este conjunto de datos.
+```{r}
+
+```
+
+(3.3) Encuentra el número óptimo de factores mediante el paquete `nFactors` o por medio de un análisis inicial de componentes principales. Justifica tu respuesta.
+```{r}
+
+```
+
+(3.4) Haz un análisis factorial de correlaciones para los datos y calcula las comunalidades. Comenta los resultados.
+```{r}
+
+```
+
+(3.5) Calcula la matriz de residuos. Calcula la matriz de residuos restando los errores específicos. Calcula la proporción de residuos no redundantes con valores absolutos mayores que 0.05. Comente el ajuste del modelo.
+```{r}
+
+```
+
+(3.6) Dados los resultados del apartado anterior, ¿crees que es necesario añadir más factores? En caso afirmativo, repite los apartados (3.3)-(3.5). ¿Cuántos factores utilizarías? Justifica tu respuesta.
+```{r}
+
+```
+(3.7) Dado el número de factores seleccionados en el apartado anterior, calcula las cargas factoriales sin y con una rotación Varimax. Comente los resultados. INTERPRETA los factores.
+```{r}
+
+```
+
+<center style="color: green;font-size: 150%">
+__Ejercicio 4: Opinión y política fiscal__
+</center>
+
+Para contestar esta pregunta, consulta el archivo "opinión y política fiscal.pdf" con la definición de las pregunta P.4 de la encuesta.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+load("opinion_y_pol_fiscal.RData")
+dataset[,18:23] <- lapply(dataset[,18:23], function(x) gsub("Nada importante", "0",x))
+dataset[,18:23] <- lapply(dataset[,18:23], function(x) gsub("Muy importante", "10",x))
+
+for (i in 18:23){
+   dataset[,i] <- as.numeric(dataset[,i])
+}
+datos <- dataset[,18:23]
+library(psych)
+library(GPArotation)
+library(nFactors)
+```
+
+(4.1) Calcula la matriz de correlación.¿Por qué hay muchos NAs? Modifica algún parámetro de la función `cor()` para corregir este problema. Haz un diagrama de calor de las correlaciones ("heatmap"):
+```{r}
+
+```
+
+(4.2) Calcula el estadístico de KMO total y por cada variable, el contraste de esfericidad de Bartlett y la matriz de correlación parcial (mediante el comando `partial.r(datos, use ="pairwise")`). Valore a priori el análisis factorial para este conjunto de datos.
+```{r}
+
+```
+
+(4.3) Encuentra el número óptimo de factores mediante el paquete `nFactors` o por medio de un análisis inicial de componentes principales. Justifica tu respuesta.
+```{r}
+
+```
+
+(4.4) Haz un análisis factorial de correlaciones para los datos y calcula las comunalidades. Comenta los resultados.
+```{r}
+
+```
+
+(4.5) Calcula la matriz de residuos. Calcula la matriz de residuos restando los errores específicos. Calcula la proporción de residuos no redundantes con valores absolutos mayores que 0.05. Comente el ajuste del modelo.
+```{r}
+
+```
+
+(4.6) Dados los resultados del apartado anterior, ¿crees que es necesario añadir más factores? En caso afirmativo, repite los apartados (4.3)-(4.5). ¿Cuántos factores utilizarías? Justifica tu respuesta.
+```{r}
+
+```
+
+(4.7) Dado el número de factores seleccionados en el apartado anterior, calcula las cargas factoriales sin y con una rotación Varimax. Comente los resultados. INTERPRETA los factores. ¿Cuál es la proporción de la varianza total explicada por factor?
+```{r}
+
+```

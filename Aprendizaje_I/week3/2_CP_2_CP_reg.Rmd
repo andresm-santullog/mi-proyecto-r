@@ -1,0 +1,357 @@
+---
+title: "Componentes principales 2"
+author: "Andreu Sansó"
+date: "18/11/2026"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(tidyverse)
+library(dplyr)
+```
+
+# COMPONENTES PRINCIPALES
+
+## Análisis de correlación lineal simple
+
+Dado un vector de $k$ variables $X_i=(x_{1i},..,x_{ki})$, $i=1,...,n$, el coeficiente de correlación lineal simple (o de Pearson) entre cada par de estas viene dado por:\
+
+::: {align="center"}
+$r_{jk} = \frac{S_{jk}}{S_jS_k}$
+:::
+
+donde
+
+- $S_{jk}$ es la covarianza entre $x_{ji}$ y $x_{ki}$\
+- $S_{j}$ y $S_{k}$ son las desviaciones estándar de $x_{ji}$ y $x_{ki}$ respectivamente
+
+La matriz de correlaciones contiene los pares de correlaciones de $X_i$:\
+
+::: {align="center"}
+$R = \begin{pmatrix} 1 & r_{12} & ... & r_{1k}\\ r_{21} & 1 &... & r_{2k}\\ \vdots & \vdots & \ddots & \vdots \\ r_{k1} & r_{k2} & ...& 1 \end{pmatrix}$
+:::
+
+#### Ejemplo con datos del IDH (Indicador de Desarrollo Humano; PNUD)
+
+```{r}
+# leemos datos
+IDH <- read.csv("data_HDI_2019.csv",header=T, sep=";", dec =",")
+glimpse(IDH)
+```
+
+La definición de las variables es la seguiente: (LEB, EYEDU, MYEDU, GNIpc)
+
+- HDI: Human Development Index (HDI)
+- LEB: Life expectancy at birth
+- EYEDU: Expected years of schooling
+- MYEDU: Mean years of schooling
+- GNIpc: Gross national income (GNI) per capita
+- IHDI: Inequality-adjusted HDI (IHDI)
+- CHI Coefficient of human inequality
+- IN_LE: Inequality in life expectancy
+- IN_EDU: Inequality in education
+- IN_INC: Inequality in income
+- INC_40_POOR: Income shares held by Poorest 40 percent
+- INC_10_RICH: Income shares held by Richest 10 percent
+- INC_1_RICH: Income shares held by Richest 1 percent
+- GINI: Gini coefficient
+- GII: Gender Inequality Index
+- MMR: Maternal mortality ratio
+- ABR: Adolescent birth rate
+- SSP_F: Share of seats in parliament
+- P2EDU_F: Female population with at least some secondary education
+- P2EDU_M: Male population with at least some secondary education
+- LFP_F: Female labour force participation rate
+- LFP_M: Male labour force participation rate
+
+```{r}
+row.names(IDH) <- IDH$COUNTRY  # nombramos las filas con el nombre del país correspondiene
+IDH <- IDH[-1]   
+IDH.b <- na.omit(IDH) # eliminamos valores missing
+```
+
+La matriz de correlaciones entre este conjunto de variables es:
+
+```{r}
+cor.IDH.b <- cor(IDH.b)
+round(cor.IDH.b,2)
+```
+
+Unos gráficos nos pueden ayudar a visualizar mejor la estructura de las correlaciones:
+
+```{r, message=FALSE, warning=FALSE,comment = NA}
+library(corrplot)
+corrplot(cor.IDH.b, method = "shade", 
+         shade.col = NA, tl.col = "black", order = "FPC",
+         tl.srt = 0.99, addcolorlabel = "no", type = "lower")
+```
+
+Este otro muestra la distribución de los valores de los coeficientes
+
+```{r}
+library(ggplot2)
+ggplot(data.frame(Correlation=as.numeric(cor.IDH.b)),aes(Correlation,fill=1)) +
+  geom_density() + 
+  theme(legend.position="none") +
+  theme_classic() 
+```
+
+------------------------------------------------------------------------
+
+## Análisis de Componentes Principales en un Análisis de regresión
+
+```{r}
+Auto <- read.csv("Auto.csv",header=T, na.strings ="?")
+Auto <- na.omit(Auto)
+glimpse(Auto)
+round(cor(Auto[,2:6]),2)
+```
+
+Las variables 2 a 6 del *data frame* Auto (cylinders, displacement, horsepower, acceleration) están todas muy correlacionadas y todas ellas tienen relación con el tamaño del coche. Esto se conoce como multicolinealidad.
+
+Una forma de sintetizar esta información y reducir la dimensión del problema es empleando las componentes principales (CP). Éstas son unas transformaciones lineales de las variables que mantienen la varianza total pero que están incorrelacionadas entre ellas (son ortogonales entre sí). Las principales componentes se ordenan de mayor a menor en función de la varianza de los datos retenida.
+
+La obtención de las CP es a partir de la descomposición espectral de la matriz de varianzas y covariancias, $S$, de un conjunto de variables $X_i$, $S=\frac{1}{n}\sum _{i=1}^n X_i'X_i - \bar X\bar X'$. Es decir, es necesario calcular los valores y vectores propios de la matriz $S$:
+
+- El vector propio asociado al mayor valor propio, contiene las cargas o pesos a dar a cada variable para construir la primera CP; La varianza de esta CP coincide con el valor propio asociado y, por tanto, es la componente que retiene de manera individual la mayor varianza original de los datos;
+- El vector propio asociado al segundo mayor valor propio, contiene las cargas por la segunda CP, la cual está incorrelacionada con la primera CP, y tiene por varianza el segundo mayor valor propio;
+- El resto de CP se obtienen de forma similar.
+
+Cálculo de las componentes principales con la rutina estándar de R:
+
+```{r}
+pc.Auto <- prcomp(Auto[,2:6], scale=TRUE)
+names(pc.Auto)
+```
+
+Con **'scale=TRUE'** se estandarizan las variables antes de la descomposición espectral. De lo contrario, si las variables tienen unidades de medida y éstas son muy distintas, las variables con mayor varianza (la cual depende de las unidades de medida y se puede cambiar modificando estas), acaban "capturando" una CP cada una.
+
+Centro de gravedad:
+
+```{r}
+pc.Auto$center
+```
+
+Varianzas de las variables
+
+```{r}
+pc.Auto$scale
+```
+
+Vectores de cargas (rotación):
+
+```{r}
+pc.Auto$rotation
+```
+
+**Scores** de las 10 primeras observaciones
+
+```{r}
+pc.Auto$x[1:10,]
+```
+
+Desviaciones estándar de las componentes
+
+```{r}
+pc.Auto$sdev
+```
+
+Valor de las cargas para las dos primeras componentes:
+
+```{r}
+sort(pc.Auto$rotation[,1], decreasing = TRUE)
+sort(pc.Auto$rotation[,2], decreasing = TRUE)
+```
+
+Gráfico de la varianza retenida por cada componente:
+
+```{r}
+plot(pc.Auto, type = "l")
+```
+
+Gráfico de la varianza acumulada:
+
+```{r}
+pc.var <- pc.Auto$sdev^2
+pve <- pc.var/sum(pc.var)
+plot(cumsum(pve), xlab="Component Principal", ylab="Proporción acumulada de la varianza retenida", ylim=c(0,1),type='b')
+```
+
+Biplot (cargas y *scores*):
+
+```{r}
+biplot(pc.Auto, scale=0)
+```
+
+Lo mejoramos un poco...
+
+```{r}
+biplot(pc.Auto, scale = 0, cex = 0.5, col = c("dodgerblue3", "deeppink3"))
+```
+
+Hay *packages* diseñados para sacarle más jugo a las CP tales como por ejemplo **factoextra**. El siguiente gráfico muestra las cargas de cada variable en las dos primeras componentes.
+
+```{r, message=FALSE, warning=FALSE, comment = NA}
+require(factoextra)
+fviz_pca_var(pc.Auto,
+             col.var = "contrib", 
+             gradient.cols = c("#00AFBB", "#E7B800", "#FC4E07"),
+             repel = TRUE)
+```
+
+Otra versión del biplot:
+
+```{r}
+fviz_pca_biplot(pc.Auto, repel = TRUE)
+```
+
+El porcentaje de varianza explicada por cada componente principal:
+
+```{r}
+fviz_eig(pc.Auto)
+```
+
+O bién;
+
+```{r}
+fviz_screeplot(pc.Auto, addlabels = TRUE, ylim = c(0,90))
+```
+
+Las cargas o contribuciones de cada variable a las dos primeras componentes:
+
+```{r}
+fviz_contrib(pc.Auto, choice = "var", axes = 1, top = 5)
+fviz_contrib(pc.Auto, choice = "var", axes = 2, top = 5)
+
+```
+
+## Aplicación al modelo de regresión
+
+### Regresión
+
+El modelo de regresión lineal múltiple viene dado por:\
+
+::: {align="center"}
+$y_i = \beta_1+\beta_2 x_{2i}+···+\beta_k x_{ki}+u_i$
+:::
+
+para $i=1,...,n$, donde
+
+- $x_{ji}$, $j=2,...,k$, son variables explicativas o predictores
+- $\beta_j$, $j=1,...,k$, son parámetros desconocidos a estimar
+  - $\beta_1$ es la ordenada en el origen, el valor esperado de $y$ cuando $X=0$: $\beta_1=E(y | X=0)$
+  - $\beta_j$, $j=2,...,k$, es el efecto marginal de la variable $x_{j}$ sobre $y$: $\beta_j={\partial y}/{\partial x_j}$
+- $u_i$ es un término de error, la diferencia entre lo observado y lo esperado
+
+En forma matricial se puede escribir como:
+
+::: {align="center"}
+$y = X\beta+u.$
+:::
+
+Los estimadores por Mínimos Quadrados Ordoinarios (MCO), vienen dados por:
+
+::: {align="center"}
+$\hat\beta = (X'X)^{-1}X'y,$
+:::
+
+con matriz de varianzas y covarianzas
+
+::: {align="center"}
+$V(\hat\beta) = \sigma ^2(X'X)^{-1}.$
+:::
+
+Pretendemos predecir el consumo medio del coche *mpg* a partir del resto de variables.
+
+```{r}
+plot(Auto[,1:6])
+```
+
+Correlación entre las variables:
+
+```{r}
+round(cor(Auto[,1:6]),2)
+```
+
+Se observan correlaciones muy elevadas (por encima de 0.9 en valor absoluta) para muchos pares de variables, indicativo de elevada multicolinealidad.
+
+Estimamos modelo de regresión:
+
+```{r}
+lm.fit <- lm(Auto[,1:6])
+summary(lm.fit)
+plot(lm.fit)
+```
+
+**Detección de multicolinealidad**. Usaremos como medida de multicolinealidad los Factores de Inflación de la Varianza (VIF por sus siglas en inglés), que son el cociente entre la varianza real de los estimadores $V(\hat\beta_j)=\sigma ^2a_{jj}$, donde $a_{jj}$ es el término j-ésimo de la diagonal principalde $(X'X)^{-1}$, y la que tendría si las variables estuviesen incorrelacionadas, que puede demostrarse que vienen dada por $V(\hat\beta_j)=\sigma ^2/(n S_j^2)$, donde $S_j^2$ es la varianza muestral de $x_j$. Puede demostrarse que
+
+::: {align="center"}
+$VIF_j = \frac{1}{1-R^2_j},$
+:::
+
+donde $R^2_j$ es el coeficiente de determinación de la regresión de $x_j$ sobre el resto de predictores.
+
+En nuestro caso,
+
+```{r, message=FALSE}
+library(car)
+vif(lm.fit)
+```
+
+Hay valores VIF por encima de 10. Mucha multicolinealidad. Una posible solución es utilizar componentes principales, que por construcción estan incorrelacionadas y, por tanto, no presentan multicolinealidad.
+
+Retenemos los 2 primeros componentes principales:
+
+```{r}
+x.cp <- pc.Auto$x[,1:2]
+plot(data.frame(Auto$mpg,x.cp))
+```
+
+Estimamos el modelo de regresión:
+
+```{r}
+lm.pc <- lm(Auto$mpg~x.cp)
+summary(lm.pc)
+```
+
+------------------------------------------------------------------------
+
+## Análisis de Componentes Principales para estimar una variable latente o un indicador compuesto
+
+Volviendo a los datos del IDH, procedemos al ACP para encontrar una varaible latente. Utilizaremos las variables habituales del IDH (LEB, EYEDU, MYEDU, GNIpc)
+
+```{r}
+pc.idh <- prcomp(IDH.b[,c("LEB", "EYEDU", "MYEDU", "GNIpc")], scale=TRUE)
+```
+
+Vectores de cargas (rotación):
+
+```{r}
+pc.idh$rotation
+```
+
+**Scores** de las 10 primeras observaciones en los compnentes principales
+
+```{r}
+pc.idh$x[1:10,]
+```
+
+Biplot:
+
+```{r}
+fviz_pca_biplot(pc.idh, repel = TRUE)
+```
+
+El porcentaje de varianza explicada por cada componente principal:
+
+```{r}
+fviz_screeplot(pc.idh, addlabels = TRUE, ylim = c(0,90))
+```
+
+Las cargas o contribuciones de cada variable a la primera componente:
+
+```{r}
+fviz_contrib(pc.idh, choice = "var", axes = 1, top = 5)
+
+```

@@ -1,0 +1,232 @@
+---
+title: "Clasificación de canciones para playlists deportivas"
+author: "Andrés Santullo"
+output:
+  html_document:
+    toc: true
+    toc_depth: 2
+    self_contained: true
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+library(rpart)
+library(rpart.plot)
+library(caret)
+library(readr)
+```
+
+## Objetivo y preparación
+
+El objetivo es predecir si una canción es Sport o NoSport utilizando otras características musicales.
+
+```{r importar}
+spotify <- read_csv("spotify_sport.csv")
+spotify$sport <- as.factor(spotify$sport)
+spotify$acoustic_cat <- as.factor(spotify$acoustic_cat)
+spotify$tempo_cat <- as.factor(spotify$tempo_cat)
+spotify$dance_cat <- as.factor(spotify$dance_cat)
+spotify$explicit <- as.factor(spotify$explicit)
+
+table(spotify$sport)
+prop.table(table(spotify$sport))
+colSums(is.na(spotify))
+```
+
+Miramos si las filas con valores ausentes son pocas para poder quitarlas.
+
+```{r ausentes}
+n_inicial <- nrow(spotify)
+n_eliminadas <- sum(!complete.cases(spotify))
+spotify <- spotify[complete.cases(spotify), ]
+```
+
+Se eliminan `r n_eliminadas` filas de `r n_inicial` (el `r round(100 * n_eliminadas / n_inicial, 2)` %). Quedan `r nrow(spotify)` canciones.
+
+## Entrenamiento y evaluación
+
+Dividimos los datos en un 70 % para entrenamiento y un 30 % para evaluación, siguiendo el código de clase. Utilizamos una semilla para reproducir la partición.
+
+```{r particion}
+set.seed(67)
+train_index <- sample(
+  1:nrow(spotify),
+  size = 0.7 * nrow(spotify)
+)
+train <- spotify[train_index, ]
+test <- spotify[-train_index, ]
+nrow(train)
+nrow(test)
+```
+
+## Árbol completo
+
+Creamos el árbol con los controles del ejemplo del profesor.
+
+```{r completo}
+arbol <- rpart(
+  sport ~ acoustic_cat + tempo_cat + dance_cat + explicit +
+    speechiness + instrumentalness + liveness + valence + duration_ms,
+  data = train,
+  method = "class",
+  control = rpart.control(
+    cp = 0,
+    minsplit = 1,
+    minbucket = 1,
+    maxdepth = 30
+  )
+)
+sum(arbol$frame$var == "<leaf>")
+```
+
+El árbol completo tiene `r sum(arbol$frame$var == "<leaf>")` hojas. Su gráfico es demasiado grande para interpretarlo cómodamente, por lo que no lo dibujamos.
+
+## Árbol con controles predeterminados
+
+Ajustamos un árbol más sencillo para interpretar las reglas y comparar su capacidad predictiva. Conservamos el nombre `arbol_podado` del ejemplo de clase, aunque este código ajusta otro árbol con controles predeterminados y no aplica una poda explícita al anterior.
+
+```{r sencillo}
+arbol_podado <- rpart(
+  sport ~ acoustic_cat + tempo_cat + dance_cat + explicit +
+    speechiness + instrumentalness + liveness + valence + duration_ms,
+  data = train,
+  method = "class"
+)
+```
+
+El gráfico se incorpora directamente al informe con un tamaño mayor para facilitar su lectura. Se han ajustado las opciones de presentación con ayuda extra de ChatGPT.
+
+```{r grafico, fig.width=12, fig.height=8, out.width="100%"}
+rpart.plot(
+  arbol_podado,
+  type = 2,
+  extra = 104,
+  fallen.leaves = TRUE,
+  faclen = 0,
+  varlen = 0,
+  yesno = 2,
+  cex = 0.9
+)
+```
+
+### Estructura, raíz y primera división
+
+```{r estructura, include=FALSE}
+n_hojas <- sum(arbol_podado$frame$var == "<leaf>")
+n_divisiones <- sum(arbol_podado$frame$var != "<leaf>")
+raiz <- as.character(arbol_podado$frame$var[1])
+hojas <- which(arbol_podado$frame$var == "<leaf>")
+rutas <- path.rpart(
+  arbol_podado,
+  nodes = as.numeric(rownames(arbol_podado$frame)[hojas]),
+  print.it = FALSE
+)
+reglas <- data.frame(
+  Condiciones = vapply(rutas, function(x) paste(x[-1], collapse = " y "), character(1)),
+  Prediccion = levels(train$sport)[arbol_podado$frame$yval[hojas]],
+  Porcentaje_entrenamiento = round(
+    100 * arbol_podado$frame$n[hojas] / nrow(train), 2
+  ),
+  row.names = NULL
+)
+```
+
+El árbol resultante tiene **`r n_divisiones` divisiones y `r n_hojas` hojas**. La variable que aparece en la raíz es **`r raiz`**. La primera división separa las canciones de acústica intermedia o muy acústica de las poco acústicas. El «sí» o «no» de las ramas responde a esa condición, no indica directamente si la canción es Sport.
+
+### Características de Sport y NoSport
+
+Las canciones intermedias o muy acústicas se clasifican como NoSport. Entre las poco acústicas, un nivel de speechiness por encima del umbral del gráfico lleva a Sport. Si speechiness queda por debajo, se realiza una división adicional según valence: los valores más bajos llevan a NoSport y los más altos a Sport.
+
+No todas las canciones pasan por las tres preguntas. Cada canción recorre únicamente las ramas que corresponden a sus características hasta llegar a una hoja.
+
+La siguiente tabla muestra las reglas exactas del árbol generado, incluidos sus umbrales. Las condiciones de cada fila deben cumplirse conjuntamente.
+
+```{r reglas}
+knitr::kable(
+  reglas,
+  col.names = c("Condiciones", "Clase predicha", "% del entrenamiento"),
+  row.names = FALSE
+)
+```
+
+Los dos decimales dentro de cada nodo representan las proporciones de NoSport y Sport, respectivamente, entre las canciones de entrenamiento de ese nodo. El porcentaje inferior indica qué parte del entrenamiento llega al nodo. La clase predicha es la mayoritaria en ese grupo; por tanto, una hoja no tiene por qué clasificar correctamente todas sus canciones.
+
+### Variables más importantes
+
+Según las divisiones del árbol, destaca acoustic_cat, que realiza la primera separación. Después intervienen speechiness y valence para afinar la clasificación de las canciones poco acústicas. Speechiness representa la presencia de voz hablada y valence el carácter positivo o alegre de la música.
+
+Las otras variables incluidas en la estimación no aparecen como preguntas en este árbol sencillo. Eso no demuestra que carezcan de relación con Sport, sino que no se han seleccionado para sus divisiones principales.
+
+## Evaluación y sobreajuste
+
+Generamos las clases predichas y construimos las matrices de confusión, siguiendo las funciones del ejemplo de clase.
+
+```{r evaluar-sencillo}
+pred_train <- predict(arbol_podado, train, type = "class")
+pred_test <- predict(arbol_podado, test, type = "class")
+
+cm_train <- confusionMatrix(
+  data = pred_train,
+  reference = train$sport,
+  positive = "Sport"
+)
+cm_test <- confusionMatrix(
+  data = pred_test,
+  reference = test$sport,
+  positive = "Sport"
+)
+
+cm_train$overall["Accuracy"]
+cm_test$overall["Accuracy"]
+```
+
+Evaluamos también el árbol completo.
+
+```{r evaluar-completo}
+pred_train_completo <- predict(arbol, train, type = "class")
+pred_test_completo <- predict(arbol, test, type = "class")
+
+cm_train_completo <- confusionMatrix(
+  data = pred_train_completo,
+  reference = train$sport,
+  positive = "Sport"
+)
+cm_test_completo <- confusionMatrix(
+  data = pred_test_completo,
+  reference = test$sport,
+  positive = "Sport"
+)
+
+comparacion <- data.frame(
+  Modelo = c("Completo", "Podado"),
+  Accuracy_train = c(
+    cm_train_completo$overall["Accuracy"],
+    cm_train$overall["Accuracy"]
+  ),
+  Accuracy_test = c(
+    cm_test_completo$overall["Accuracy"],
+    cm_test$overall["Accuracy"]
+  )
+)
+knitr::kable(comparacion, digits = 4, row.names = FALSE)
+```
+
+El árbol completo obtiene un accuracy de **`r sprintf("%.2f", 100 * comparacion$Accuracy_train[1])` %** en entrenamiento y **`r sprintf("%.2f", 100 * comparacion$Accuracy_test[1])` %** en evaluación. La caída es de **`r sprintf("%.2f", 100 * (comparacion$Accuracy_train[1] - comparacion$Accuracy_test[1]))` puntos porcentuales**. El elevado ajuste en entrenamiento y la caída al evaluar indican sobreajuste.
+
+El árbol sencillo obtiene un accuracy de **`r sprintf("%.2f", 100 * comparacion$Accuracy_train[2])` %** en entrenamiento y **`r sprintf("%.2f", 100 * comparacion$Accuracy_test[2])` %** en evaluación. La diferencia es de **`r sprintf("%.2f", 100 * (comparacion$Accuracy_train[2] - comparacion$Accuracy_test[2]))` puntos porcentuales**. Su rendimiento es muy similar en ambos grupos, por lo que hay poca evidencia de sobreajuste en esta partición.
+
+`r if (comparacion$Accuracy_test[1] > comparacion$Accuracy_test[2]) sprintf("Aun así, el árbol completo supera al sencillo en evaluación por %.2f puntos porcentuales. Por tanto, presentar sobreajuste no implica necesariamente obtener peores predicciones que un modelo más simple.", 100 * (comparacion$Accuracy_test[1] - comparacion$Accuracy_test[2])) else "En esta partición, el árbol sencillo alcanza un accuracy de evaluación igual o superior al completo."`
+
+## Conclusión
+
+Las características acústicas, la presencia de voz hablada y la valencia permiten construir reglas sencillas para identificar canciones deportivas debido a asociaciones inferidas por los datos, no por causalidad constatada.
+
+El árbol sencillo facilita la interpretación y mantiene un rendimiento similar entre entrenamiento y evaluación. El completo utiliza muchas más hojas y presenta sobreajuste, aunque debemos valorar también su accuracy en evaluación para comparar su capacidad predictiva. 
+
+La elección, pues, refleja un equilibrio entre el porcentaje de aciertos y la facilidad para explicar las decisiones.
+
+## Disclaimer sobre uso de IA
+
+Usé ChatGPT de OpenAI, modelo GPT-6.1 Sol, aplicación de Windows [Version 26.1103.32239 a fecha de 6 de noviembre de 2026] para el formateo del Rmd: construí un R script con comments y le pedí que construyera el Rmd para hacer Knitting y conseguir finalmente el Html de la entrega. Además de corregir ciertos errores a la hora de aplicar los códigos proporcionados a los nuevos datos, me dio un código para poder ver el gráfico del árbol correctamente. 
+

@@ -1,0 +1,402 @@
+---
+title: "Clase 6"
+author: "Victor Troster"
+date: "12/01/2020"
+output:
+  word_document: default
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+```
+Vamos a cargar las libraries "MASS" y "factoextra" para realizar un analisis de clusters.
+```{r}
+library(MASS)
+library(factoextra)
+library(NbClust)
+attach(USArrests)
+data(USArrests)
+```
+
+<center style="color: green;font-size: 150%">
+__Ejemplo 1: Crimenes violentos por estado en EUA (1973)__.
+</center>
+
+(1) Estandariza las variables y crea una matriz de distancias:
+```{r}
+#Estandariza las variables
+data <- scale(USArrests)
+#Matriz de distancias
+
+```
+(2) Vamos a hacer un analisis de cluster de media de grupos (MG) para la matriz de distancias:
+```{r}
+
+plot(c.media, main="Media de Grupos", cex = 0.6)
+```
+(3) Vamos a seleccionar ahora el número de clusters: 
+```{r}
+fviz_nbclust(data, hcut, method = "wss")+
+  geom_vline(xintercept = 3, linetype = 2)
+#wss: total within sum of squares: suma de los cuadrados dentro de los grupos (SCDG)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+```
+(4) Dado el número óptimo de clusters del apartado anterior, haz lo siguiente: (i) calcula el número de miembros en cada cluster; (ii) haz una representación rectangular en el dendograma y (iii) haz una representación de los clusters en elipses.
+```{r}
+# Número de miembros en cada cluster
+
+table(sub_grp)
+#Dendograma
+plot(c.media, main="Media de Grupos", cex = 0.6)
+
+#Elipse
+c.media2 <- 
+fviz_cluster(c.media2, ellipse.type = "convex")
+```
+(5) Repite los apartados (2)-(4) empleando el método de Ward.
+```{r}
+
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+# Número de miembros en cada cluster
+
+table(sub_grp.2)
+#Dendograma
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+
+#Elipse
+c.Ward2 <- 
+fviz_cluster(c.Ward2, ellipse.type = "convex")
+```
+(6) Vamos a emplear el método de K-medias: (i) Emplea el método de K-medias utilizando los mejores cinco valores iniciales; (ii) Emplea el método de K-medias utilizando los centroides del cluster jerárquico del método de Ward y de Media de grupos. Compara todos los resultados y representa gráficamente el mejor método.
+```{r}
+#5 valores iniciales
+
+k$tot.withinss
+#Centroides de clusters por media de grupo
+centroide_mg = aggregate(data,list(c.media=sub_grp),mean)
+k2 <- 
+k2$tot.withinss
+#Centroides de clusters por el método de Ward
+centroide_Ward = aggregate(data,list(c.Ward=sub_grp.2),mean)
+k3 <- 
+k3$tot.withinss
+#Representación gráfica
+
+```
+(7) Haz un análisis de componentes principales sobre los datos y verifica si se han separado bien los clusters
+```{r}
+
+
+screeplot(acp, type = "l", main = "Varianzas de los Componentes Principales",
+          col = "blue", cex.main = 0.8)
+abline(h = 1, lty=5,col="red")
+
+```
+(8) Haz un análisis de clusters por variables. A continuación, haz un análisis factorial y verifica si se han clasificado bien los clusters
+```{r}
+#Nueva matriz de distancias
+dist2 <-  
+c.Ward2 <-
+fviz_dend(c.Ward2, show_labels = TRUE, rect = TRUE)
+#Análisis factorial
+library(psych)
+fit = fa(data, nfactors = 2, rotate = 'varimax', fm = 'ml')
+
+```
+<center style="color: green;font-size: 150%">
+__Ejemplo 2: Marcas de cerveza__.
+</center>
+
+Carga los datos y las libraries "MASS" y "factoextra" para realizar un analisis de clusters.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+library(MASS)
+library(factoextra)
+library(NbClust)
+load("beer.RData")
+attach("beer.RData")
+```
+
+(2.1) Estandariza las variables y crea una matriz de distancias:
+```{r}
+#Estandariza las variables
+data <- scale(datos)
+#Matriz de distancias
+
+```
+(2.2) Vamos a hacer un analisis de cluster de media de grupos (MG) para la matriz de distancias:
+```{r}
+
+plot(c.media, main="Media de Grupos", cex = 0.6)
+```
+(2.3) Vamos a seleccionar ahora el número de clusters: 
+```{r}
+fviz_nbclust(data, hcut, method = "wss")+
+  geom_vline(xintercept = 3, linetype = 2)
+#wss: total within sum of squares: suma de los cuadrados dentro de los grupos (SCDG)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+```
+(2.4) Dado el número óptimo de clusters del apartado anterior, haz lo siguiente: (i) calcula el número de miembros en cada cluster; (ii) haz una representación rectangular en el dendograma y (iii) haz una representación de los clusters en elipses.
+```{r}
+# Número de miembros en cada cluster
+
+table(sub_grp)
+#Dendograma
+plot(c.media, main="Media de Grupos", cex = 0.6)
+
+#Elipse
+c.media2 <- 
+fviz_cluster(c.media2, ellipse.type = "convex")
+```
+(2.5) Repite los apartados (2.2)-(2.4) empleando el método de Ward.
+```{r}
+
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+# Número de miembros en cada cluster
+
+table(sub_grp.2)
+#Dendograma
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+
+#Elipse
+c.Ward2 <- 
+fviz_cluster(c.Ward2, ellipse.type = "convex")
+```
+(2.6) Vamos a emplear el método de K-medias: (i) Emplea el método de K-medias utilizando los mejores cinco valores iniciales; (ii) Emplea el método de K-medias utilizando los centroides del cluster jerárquico del método de Ward y de Media de grupos. Compara todos los resultados y representa gráficamente el mejor método.
+```{r}
+#5 valores iniciales
+
+k$tot.withinss
+#Centroides de clusters por media de grupo
+centroide_mg = aggregate(data,list(c.media=sub_grp),mean)
+k2 <- 
+k2$tot.withinss
+#Centroides de clusters por el método de Ward
+centroide_Ward = aggregate(data,list(c.Ward=sub_grp.2),mean)
+k3 <- 
+k3$tot.withinss
+#Representación gráfica
+
+```
+(2.7) Haz un análisis de componentes principales sobre los datos y verifica si se han separado bien los clusters
+```{r}
+
+
+screeplot(acp, type = "l", main = "Varianzas de los Componentes Principales",
+          col = "blue", cex.main = 0.8)
+abline(h = 1, lty=5,col="red")
+
+```
+(2.8) Haz un análisis de clusters por variables. ¿Cuáles son los principales determinantes de las cervezas? A continuación, haz un análisis factorial y verifica si se han clasificado bien los clusters.
+```{r}
+#Nueva matriz de distancias
+dist2 <-  
+c.Ward2 <- 
+fviz_dend(c.Ward2, show_labels = TRUE, rect = TRUE)
+#Análisis factorial
+library(psych)
+fit = fa(data, nfactors = 2, rotate = 'varimax', fm = 'ml')
+
+```
+
+<center style="color: green;font-size: 150%">
+__Ejemplo 3: IRPF de 2005__.
+</center>
+
+Carga los datos y las libraries "MASS" y "factoextra" para realizar un analisis de clusters.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+library(MASS)
+library(factoextra)
+library(NbClust)
+load("irpf-2005.RData")
+attach("irpf-2005.RData")
+```
+
+(3.1) Vamos a ajustar los datos, estandarizar las variables y crear una matriz de distancias:
+```{r}
+#Ajusta los datos
+rownames(datos) <- datos[,1]
+datos2 <- datos[,c(-1,-6)]
+#Estandariza las variables
+data <- scale(datos2)
+#Matriz de distancias
+
+```
+(3.2) Vamos a hacer un analisis de cluster de media de grupos (MG) para la matriz de distancias:
+```{r}
+
+plot(c.media, main="Media de Grupos", cex = 0.6)
+```
+(3.3) Vamos a seleccionar ahora el número de clusters: 
+```{r}
+fviz_nbclust(data, hcut, method = "wss")+
+  geom_vline(xintercept = 3, linetype = 2)
+#wss: total within sum of squares: suma de los cuadrados dentro de los grupos (SCDG)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+```
+(3.4) Dado el número óptimo de clusters del apartado anterior, haz lo siguiente: (i) calcula el número de miembros en cada cluster; (ii) haz una representación rectangular en el dendograma y (iii) haz una representación de los clusters en elipses.
+```{r}
+# Número de miembros en cada cluster
+
+table(sub_grp)
+#Dendograma
+plot(c.media, main="Media de Grupos", cex = 0.6)
+
+#Elipse
+c.media2 <- 
+fviz_cluster(c.media2, ellipse.type = "convex")
+```
+(3.5) Repite los apartados (3.2)-(3.4) empleando el método de Ward.
+```{r}
+c.Ward <- 
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+# Número de miembros en cada cluster
+
+table(sub_grp.2)
+#Dendograma
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+
+#Elipse
+c.Ward2 <- 
+fviz_cluster(c.Ward2, ellipse.type = "convex")
+```
+(3.6) Vamos a emplear el método de K-medias: (i) Emplea el método de K-medias utilizando los mejores cinco valores iniciales; (ii) Emplea el método de K-medias utilizando los centroides del cluster jerárquico del método de Ward y de Media de grupos. Compara todos los resultados y representa gráficamente el mejor método.
+```{r}
+#5 valores iniciales
+
+k$tot.withinss
+#Centroides de clusters por media de grupo
+centroide_mg = aggregate(data,list(c.media=sub_grp),mean)
+k2 <- 
+k2$tot.withinss
+#Centroides de clusters por el método de Ward
+centroide_Ward = aggregate(data,list(c.Ward=sub_grp.2),mean)
+k3 <- 
+k3$tot.withinss
+#Representación gráfica
+
+```
+(3.7) Haz un análisis de componentes principales sobre los datos y verifica si se han separado bien los clusters
+```{r}
+
+
+screeplot(acp, type = "l", main = "Varianzas de los Componentes Principales",
+          col = "blue", cex.main = 0.8)
+abline(h = 1, lty=5,col="red")
+
+```
+(3.8) Haz un análisis de clusters por variables. A continuación, haz un análisis factorial y verifica si se han clasificado bien los clusters.
+```{r}
+#Nueva matriz de distancias
+dist2 <-  
+c.Ward2 <- 
+fviz_dend(c.Ward2, show_labels = TRUE, rect = TRUE)
+#Análisis factorial
+library(psych)
+fit = fa(data, nfactors = 2, rotate = 'varimax', fm = 'ml')
+
+fit2 = fa(data, nfactors = 3, rotate = 'varimax', fm = 'ml')
+
+```
+
+<center style="color: green;font-size: 150%">
+__Ejemplo 4: Tasas de nacimientos y de mortalidades en 1976__.
+</center>
+
+Carga los datos y las libraries "MASS" y "factoextra" para realizar un analisis de clusters.
+```{r}
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+library(MASS)
+library(factoextra)
+library(NbClust)
+load("birth and death rates in 1976.RData")
+attach("birth and death rates in 1976.RData")
+```
+
+(4.1) Vamos a ajustar los datos, estandarizar las variables y crear una matriz de distancias:
+```{r}
+#Ajusta los datos
+rownames(datos) <- datos[,1]
+datos2 <- datos[,-1]
+#Estandariza las variables
+data <- scale(datos2)
+#Matriz de distancias
+
+```
+(4.2) Vamos a hacer un analisis de cluster de media de grupos (MG) para la matriz de distancias:
+```{r}
+
+plot(c.media, main="Media de Grupos", cex = 0.6)
+```
+(4.3) Vamos a seleccionar ahora el número de clusters: 
+```{r}
+fviz_nbclust(data, hcut, method = "wss")+
+  geom_vline(xintercept = 3, linetype = 2)
+#wss: total within sum of squares: suma de los cuadrados dentro de los grupos (SCDG)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+```
+(4.4) Dado el número óptimo de clusters del apartado anterior, haz lo siguiente: (i) calcula el número de miembros en cada cluster; (ii) haz una representación rectangular en el dendograma y (iii) haz una representación de los clusters en elipses.
+```{r}
+# Número de miembros en cada cluster
+
+table(sub_grp)
+#Dendograma
+plot(c.media, main="Media de Grupos", cex = 0.6)
+
+#Elipse
+c.media2 <- 
+fviz_cluster(c.media2, ellipse.type = "convex")
+```
+(4.5) Repite los apartados (4.2)-(4.4) empleando el método de Ward.
+```{r}
+c.Ward <- 
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+#NbClust() function: 30 índices para seleccionar el número óptimo de clusters
+
+# Número de miembros en cada cluster
+
+table(sub_grp.2)
+#Dendograma
+plot(c.Ward, main="Método de Ward", cex = 0.6)
+
+#Elipse
+c.Ward2 <- 
+fviz_cluster(c.Ward2, ellipse.type = "convex")
+```
+(4.6) Vamos a emplear el método de K-medias: (i) Emplea el método de K-medias utilizando los mejores cinco valores iniciales; (ii) Emplea el método de K-medias utilizando los centroides del cluster jerárquico del método de Ward y de Media de grupos. Compara todos los resultados y representa gráficamente el mejor método.
+```{r}
+#5 valores iniciales
+
+k$tot.withinss
+#Centroides de clusters por media de grupo
+centroide_mg = aggregate(data,list(c.media=sub_grp),mean)
+k2 <- 
+k2$tot.withinss
+#Centroides de clusters por el método de Ward
+centroide_Ward = aggregate(data,list(c.Ward=sub_grp.2),mean)
+k3 <- 
+k3$tot.withinss
+#Representación gráfica
+
+```

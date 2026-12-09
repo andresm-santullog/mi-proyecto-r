@@ -1,0 +1,167 @@
+---
+title: "Segmentación de usuarios de Fitbit con k-means"
+author: "Andrés Santullo"
+output: html_document
+---
+
+Guarda este Rmd junto a `dailyActivity_merged.csv`. Ejecuta los bloques en orden y completa los huecos con tus palabras.
+
+## 1. Inspeccionar y describir los datos
+
+```{r inspeccion}
+library(ggplot2)
+
+act_diaria <- read.csv(
+  "dailyActivity_merged.csv",
+  colClasses = c(Id = "character")
+)
+act_diaria$ActivityDate <- as.Date(act_diaria$ActivityDate, "%m/%d/%Y")
+
+str(act_diaria)
+head(act_diaria)
+summary(act_diaria)
+anyNA(act_diaria)
+nrow(act_diaria)
+length(unique(act_diaria$Id))
+range(act_diaria$ActivityDate)
+```
+
+**Mi respuesta.** [Describe qué representa una fila, cuántos registros y usuarios hay, qué fechas abarca la muestra y si aparecen valores ausentes.]
+
+## 2. Seleccionar las variables
+
+```{r variables}
+num_cols <- c("TotalSteps", "VeryActiveMinutes", "SedentaryMinutes")
+
+# Calculamos un promedio diario por usuario para cada variable.
+fitbit_usuarios <- aggregate(
+  act_diaria[, num_cols],
+  by = list(Id = act_diaria$Id),
+  FUN = mean
+)
+
+head(fitbit_usuarios)
+summary(fitbit_usuarios[, num_cols])
+```
+
+**Mi respuesta.** [Explica qué aporta cada variable y por qué agrupamos los registros diarios por usuario.]
+
+## 3. Poner las variables en una escala común
+
+```{r escala}
+X_num_scaled <- scale(
+  fitbit_usuarios[, num_cols]
+)
+
+head(X_num_scaled)
+summary(X_num_scaled)
+```
+
+**Mi respuesta.** [Explica por qué estandarizamos antes de calcular las distancias.]
+
+## 4. Elegir el número de grupos
+
+```{r codo}
+set.seed(33)
+
+ks <- 1:8
+wss <- sapply(
+  ks,
+  function(k) {
+    kmeans(
+      X_num_scaled,
+      centers = k,
+      nstart = 50
+    )$tot.withinss
+  }
+)
+
+df_codo <- data.frame(K = ks, WSS = wss)
+df_codo
+
+ggplot(df_codo, aes(K, WSS)) +
+  geom_point(size = 2) +
+  geom_line() +
+  labs(
+    title = "Método del codo",
+    x = "Número de grupos",
+    y = "WSS"
+  ) +
+  theme_minimal()
+```
+
+**Mi respuesta.** [Describe el gráfico y justifica el k que elijas. Si el codo no te ayuda a decidir, investiga Silhouette y explica brevemente cómo funciona, como pide el enunciado.]
+
+## 5. Ejecutar k-means
+
+```{r modelo}
+# Sustituye este 3 por el k que hayas elegido.
+k_elegido <- 3
+
+set.seed(33)
+modelo_fitbit <- kmeans(
+  X_num_scaled,
+  centers = k_elegido,
+  nstart = 50
+)
+
+fitbit_usuarios$cluster <- factor(modelo_fitbit$cluster)
+
+modelo_fitbit$centers
+modelo_fitbit$size
+```
+
+**Mi respuesta.** [Indica cuántos usuarios han quedado en cada grupo.]
+
+## 6. Ilustrar las diferencias entre grupos
+
+```{r centroides, fig.width=8, fig.height=5}
+datos_grafico <- as.data.frame(X_num_scaled)
+datos_grafico$cluster <- fitbit_usuarios$cluster
+
+centros <- data.frame(modelo_fitbit$centers)
+
+ggplot(datos_grafico, aes(TotalSteps, VeryActiveMinutes, color = cluster)) +
+  geom_point(alpha = 0.85) +
+  geom_point(
+    data = centros,
+    aes(TotalSteps, VeryActiveMinutes),
+    color = "black",
+    shape = 8,
+    size = 4
+  ) +
+  labs(
+    title = "Grupos de Fitbit y sus centroides",
+    x = "Pasos diarios (estandarizados)",
+    y = "Minutos muy activos diarios (estandarizados)",
+    color = "Grupo"
+  ) +
+  theme_minimal()
+
+# Compara las tres variables usando los centroides estandarizados.
+centros
+```
+
+**Mi respuesta.** [Explica qué grupos se distinguen en el gráfico y usa la tabla para comparar también los minutos sedentarios. ¿Qué variables muestran mayores diferencias entre grupos?]
+
+## 7. Describir los grupos
+
+```{r perfiles}
+centros$TotalSteps <-
+  centros$TotalSteps * sd(fitbit_usuarios$TotalSteps) +
+  mean(fitbit_usuarios$TotalSteps)
+
+centros$VeryActiveMinutes <-
+  centros$VeryActiveMinutes * sd(fitbit_usuarios$VeryActiveMinutes) +
+  mean(fitbit_usuarios$VeryActiveMinutes)
+
+centros$SedentaryMinutes <-
+  centros$SedentaryMinutes * sd(fitbit_usuarios$SedentaryMinutes) +
+  mean(fitbit_usuarios$SedentaryMinutes)
+
+centros$usuarios <- modelo_fitbit$size
+centros
+```
+
+**Mi respuesta.** [Describe cada grupo con sus pasos y minutos diarios promedio. Ponles un nombre si te ayuda a distinguirlos.]
+

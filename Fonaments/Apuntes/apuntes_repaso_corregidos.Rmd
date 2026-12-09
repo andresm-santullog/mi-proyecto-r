@@ -1,0 +1,105 @@
+---
+title: "Fonaments · Apuntes de repaso"
+lang: es
+output: html_document
+---
+
+## 9. Insesgadez, varianza y consistencia
+
+Supongamos que $X_1,\ldots,X_n$ forman una muestra aleatoria independiente, con media poblacional $\mu$ y varianza finita $\sigma^2$.
+
+**9a.** $X_1$ es un estimador insesgado de $\mu$ porque $E[X_1]=\mu$. La igualdad se refiere al promedio de las estimaciones si repitiéramos el muestreo.
+
+**9b.** $\operatorname{Var}(X_1)=\sigma^2$ para cualquier $n$. Al aumentar el tamaño de la muestra, el estimador sigue usando únicamente la primera observación. En cambio, $\operatorname{Var}(\bar X_n)=\sigma^2/n$.
+
+**9c.** Un estimador $\hat\theta_n$ es consistente si converge en probabilidad a $\theta$. Una forma de demostrarlo es comprobar que su error cuadrático medio (ECM) tiende a cero:
+
+$$
+\operatorname{ECM}(\hat\theta_n)
+= E[(\hat\theta_n-\theta)^2]
+= \operatorname{Var}(\hat\theta_n)
++ \big(E[\hat\theta_n]-\theta\big)^2.
+$$
+
+Para $\bar X_n$, el sesgo es cero y el ECM es $\sigma^2/n\to 0$. La consistencia es una propiedad asintótica porque describe lo que ocurre cuando $n\to\infty$.
+
+Un estimador puede ser **sesgado para cada $n$ finito y consistente**. Por ejemplo, $\bar X_n+1/n$ tiene sesgo $1/n$ y ECM $\sigma^2/n+1/n^2$, que tiende a cero. No se necesita normalidad para este ejemplo. Que el sesgo y la varianza tiendan a cero es una condición suficiente para la consistencia, no su definición.
+
+## 10. Comparación de estimadores insesgados
+
+Si $\hat\mu=aY_1+bY_2$ y ambas observaciones tienen media $\mu$, entonces $E[\hat\mu]=(a+b)\mu$. Por tanto, si $a+b=1$, el estimador es insesgado.
+
+Si además $Y_1$ e $Y_2$ son independientes y tienen la misma varianza $\sigma^2$, entonces $\operatorname{Var}(\hat\mu)=(a^2+b^2)\sigma^2$. Con $a+b=1$, la suma de cuadrados es mínima en $a=b=1/2$. Así, $(Y_1+Y_2)/2$ tiene la menor varianza entre estas combinaciones lineales insesgadas. Si las observaciones están correlacionadas, hay que añadir $2ab\operatorname{Cov}(Y_1,Y_2)$ a la fórmula.
+
+## 11. Intervalos de confianza
+
+Un procedimiento que construye intervalos de confianza del 95 % cubriría la **media poblacional fija** $\mu$ en el 95 % de las muestras repetidas, bajo los supuestos del método. El porcentaje se refiere a la cobertura del parámetro, no a cuántas observaciones caen dentro del intervalo. Con los mismos datos y el mismo método, exigir mayor confianza produce un intervalo más ancho.
+
+Para un intervalo **bilateral** del 95 %, queda un 2,5 % en cada cola. El valor crítico positivo de la normal estándar es $z_{0.975}\approx1.96$. En el problema de una media, cuando usamos la desviación típica muestral $s$ para estimar la poblacional, el procedimiento t usa el cuantil $t_{0.975,n-1}$. Es exacto para una muestra aleatoria independiente de una población normal y se usa como aproximación con muestras suficientemente grandes en condiciones adecuadas.
+
+Los $n-1$ grados de libertad provienen de que las $n$ desviaciones $X_i-\bar X$ suman cero. Una vez conocidas $n-1$, la última queda determinada.
+
+| Cálculo | Valor crítico en R |
+|---|---|
+| IC bilateral del 95 % | `qt(0.975, df = n - 1)` |
+| IC bilateral del 90 % | `qt(0.95, df = n - 1)` |
+| Contraste unilateral izquierdo al 5 % | `qt(0.05, df = n - 1)` |
+| Límite superior unilateral del 95 % | `qt(0.95, df = n - 1)` |
+
+## 12. Intervalo para una media
+
+Los apuntes dan $\bar x=165$, $s=45$ y $n=71$. Como el enunciado no está en el archivo, se muestran los intervalos bilaterales del 90 % y del 95 %. El código original calculaba el del 90 %.
+
+```{r intervalo-12}
+media <- 165
+s <- 45
+n <- 71
+error_estandar <- s / sqrt(n)
+niveles <- c(0.90, 0.95)
+margen <- qt((1 + niveles) / 2, df = n - 1) * error_estandar
+
+data.frame(
+  confianza = niveles,
+  inferior = media - margen,
+  superior = media + margen
+)
+```
+
+## 13. ¿Es la media inferior a 250 euros?
+
+Planteamos $H_0:\mu\ge250$ frente a $H_1:\mu<250$. Para calcular el valor p usamos el caso límite de la nula, $\mu_0=250$. Tomamos 23 como **varianza muestral**, tal como implica el código original. Si 23 fuera la desviación típica, habría que usar $s=23$.
+
+El estadístico observado es $t=(\bar x-\mu_0)/(s/\sqrt n)$. En el caso límite de $H_0$, bajo los supuestos de la prueba, el estadístico sigue una $t$ de Student con $n-1$ grados de libertad. Como la alternativa dice «menor que», el valor p es el área a la izquierda del estadístico observado en esa distribución.
+
+```{r contraste-13}
+media <- 242
+s <- sqrt(23)
+n <- 101
+mu_0 <- 250
+alpha <- 0.05
+gl <- n - 1
+error_estandar <- s / sqrt(n)
+
+t_observado <- (media - mu_0) / error_estandar
+t_critico <- qt(alpha, df = gl)
+p_valor <- pt(t_observado, df = gl)
+limite_superior <- media + qt(1 - alpha, df = gl) * error_estandar
+
+c(t_observado = t_observado,
+  t_critico = t_critico,
+  p_valor = p_valor,
+  limite_superior_95 = limite_superior)
+```
+
+Se rechaza $H_0$ al 5 % porque el valor p es menor que $0.05$. El límite superior unilateral del 95 % queda por debajo de 250, lo que lleva a la misma decisión. Un valor p pequeño indica que observar un estadístico igual o más bajo sería poco probable si la media fuera 250. Se calcula suponiendo ese valor de referencia, no como la probabilidad de que $H_0$ sea verdadera.
+
+### Errores y potencia
+
+| Concepto | Qué ocurre |
+|---|---|
+| Error de tipo I (falso positivo) | Rechazas $H_0$ cuando es verdadera. |
+| Error de tipo II (falso negativo) | No rechazas $H_0$ cuando es falsa. |
+| Potencia | Rechazas $H_0$ cuando es falsa. Su probabilidad es $1-\beta$. |
+
+El nivel $\alpha$ limita la probabilidad de cometer un error de tipo I bajo $H_0$. La probabilidad de error de tipo II, $\beta$, depende del valor concreto de $\mu$ bajo la alternativa. Para un mismo tamaño muestral y la misma prueba, reducir $\alpha$ suele aumentar $\beta$. Aumentar el tamaño muestral puede mejorar la potencia manteniendo $\alpha$ fijo.
+

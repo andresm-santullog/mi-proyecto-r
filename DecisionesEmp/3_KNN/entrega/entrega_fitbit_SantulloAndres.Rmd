@@ -1,0 +1,393 @@
+---
+title: "Segmentación de usuarios de Fitbit con k-means"
+author: "Andrés Santullo"
+date: "Curso 2026-27"
+output: html_document
+---
+
+## 1. Inspeccionar y describir los datos
+
+```{r inspeccion}
+library(ggplot2)
+
+act_diaria <- read.csv(
+  "dailyActivity_merged.csv",
+  colClasses = c(Id = "character")
+)
+act_diaria$ActivityDate <- as.Date(act_diaria$ActivityDate, "%m/%d/%Y")
+
+str(act_diaria)
+head(act_diaria)
+summary(act_diaria)
+anyNA(act_diaria)
+nrow(act_diaria)
+length(unique(act_diaria$Id))
+range(act_diaria$ActivityDate)
+```
+
+Cada fila del CSV recoge la actividad de un usuario (con número identificativo; me preocupé en guardarlo como un string o chr para que no confunda al programa) en un día registrado. Hay 457 registros y 35 usuarios, así que un mismo usuario puede aparecer en varias filas. La muestra va del 12 de marzo al 12 de abril de 2016 e incluye, entre otras medidas, los pasos y los minutos de actividad. No hay valores ausentes (NAs).
+
+## 2. Seleccionar las variables
+
+```{r variables}
+num_cols <- c("TotalSteps", "VeryActiveMinutes", "SedentaryMinutes")
+
+# Calculamos un promedio diario por usuario para cada variable.
+fitbit_usuarios <- aggregate(
+  act_diaria[, num_cols],
+  by = list(Id = act_diaria$Id),
+  FUN = mean
+)
+
+head(fitbit_usuarios)
+summary(fitbit_usuarios[, num_cols])
+```
+
+Elegí los pasos diarios para medir cuánto se mueve cada usuario, los minutos muy activos para recoger la actividad intensa y los minutos sedentarios para ver cuánto tiempo pasa con poca o ninguna actividad. Calculé el promedio de cada variable sobre los días registrados de cada usuario. Así cada persona ocupa una fila y cuenta una vez al formar los grupos.
+
+## 3. Poner las variables en una escala común
+
+```{r escala}
+X_num_scaled <- scale(
+  fitbit_usuarios[, num_cols]
+)
+
+head(X_num_scaled)
+summary(X_num_scaled)
+```
+
+K-means usa distancias euclídeas. Como unas variables están en pasos y otras en minutos, las que tienen más dispersión numérica podrían dominar la distancia. Es como cuando comparamos peso y altura: medir la altura en centímetros o en metros cambiaría su peso en la distancia si usáramos los datos tal cual. Con `scale()` centramos cada variable en cero y la dejamos con desviación típica uno. Al final volvemos a expresar los centroides en pasos y minutos para poder interpretar los grupos.
+
+## 4. Elegir el número de grupos
+
+```{r codo}
+set.seed(33)
+
+ks <- 1:8
+wss <- sapply(
+  ks,
+  function(k) {
+    kmeans(
+      X_num_scaled,
+      centers = k,
+      nstart = 50
+    )$tot.withinss
+  }
+)
+
+df_codo <- data.frame(K = ks, WSS = wss)
+df_codo
+
+ggplot(df_codo, aes(K, WSS)) +
+  geom_point(size = 2) +
+  geom_line() +
+  labs(
+    title = "Método del codo",
+    x = "Número de grupos",
+    y = "WSS"
+  ) +
+  theme_minimal()
+```
+
+El WSS pasa de 102,00 con un grupo a 51,82 con dos. La caída es de 50,18. De dos a tres todavía baja 20,94, y de tres a cuatro solo 7,14. Me quedo con dos porque ahí aparece la primera reducción marcada en la pendiente del gráfico. Tres grupos también es una opción razonable si se busca una segmentación un poco más detallada.
+
+### 4.1. Método de la silueta (Silhouette)
+
+La silueta de cada usuario compara dos distancias medias. $a(i)$ es la distancia media a los demás usuarios de su propio grupo. $b(i)$ es la menor distancia media a los usuarios de otro grupo, calculada por separado para cada grupo alternativo. La puntuación es $s(i) = [b(i) - a(i)] / \max\{a(i), b(i)\}$. Un valor cercano a 1 indica buena separación, un valor cerca de 0 indica que el usuario está entre dos grupos y un valor negativo indica que, en promedio, está más cerca de otro grupo. Si el usuario es el único miembro de su grupo, su silueta vale 0. [Documentación de `cluster::silhouette()`](https://web.mit.edu/~r/current/arch/i386_linux26/lib/R/library/cluster/html/silhouette.html).
+
+El código calcula con `dist()` las distancias euclídeas entre los 35 usuarios sobre las tres variables estandarizadas. Con `lapply()` ajusta y guarda un modelo de k-means para cada candidato de 2 a 8. La silueta requiere al menos dos grupos. Después, `sapply()` calcula la media de la columna `sil_width` para cada modelo y `which.max()` localiza la puntuación media más alta.
+
+```{r silueta}
+dist_usuarios <- dist(X_num_scaled)
+ks_silueta <- ks[ks >= 2]
+
+set.seed(33)
+modelos_silueta <- lapply(
+  ks_silueta,
+  function(k) {
+    kmeans(X_num_scaled, centers = k, nstart = 50)
+  }
+)
+
+silueta_media <- sapply(
+  modelos_silueta,
+  function(modelo) {
+    siluetas <- cluster::silhouette(modelo$cluster, dist_usuarios)
+    mean(siluetas[, "sil_width"])
+  }
+)
+
+df_silueta <- data.frame(K = ks_silueta, Silueta = silueta_media)
+df_silueta
+
+mejor_indice <- which.max(df_silueta$Silueta)
+k_max_silueta <- df_silueta$K[mejor_indice]
+k_max_silueta
+
+ggplot(df_silueta, aes(K, Silueta)) +
+  geom_point(size = 2) +
+  geom_line() +
+  geom_vline(xintercept = k_max_silueta, linetype = "dashed") +
+  labs(
+    title = "Silueta media por número de grupos",
+    x = "Número de grupos",
+    y = "Silueta media"
+  ) +
+  theme_minimal()
+```
+
+La mayor silueta media entre los candidatos probados es **0,4514 con k = 8**, frente a **0,4493 con k = 7** y **0,4146 con k = 2**. Probé este método para ver si respaldaba la elección del codo. Con solo 35 usuarios, la solución de ocho grupos deja cuatro grupos de dos personas, por lo que sus promedios representan a muy pocos usuarios. Para describir perfiles, me quedo con **k = 2**, apoyándome en el codo y en que ambos grupos tienen más integrantes.
+
+## 5. Ejecutar k-means
+
+```{r modelo}
+k_elegido <- 2
+
+set.seed(33)
+modelo_fitbit <- kmeans(
+  X_num_scaled,
+  centers = k_elegido,
+  nstart = 50
+)
+
+fitbit_usuarios$cluster <- factor(modelo_fitbit$cluster)
+
+modelo_fitbit$centers
+modelo_fitbit$size
+```
+
+Con **k = 2**, el grupo 1 tiene **19 usuarios** y el grupo 2 tiene **16 usuarios**. En total se clasificaron los 35 usuarios de la muestra.
+
+## 6. Ilustrar las diferencias entre grupos
+
+```{r centroides, fig.width=8, fig.height=5}
+datos_grafico <- as.data.frame(X_num_scaled)
+datos_grafico$cluster <- fitbit_usuarios$cluster
+
+centros <- data.frame(modelo_fitbit$centers)
+
+ggplot(datos_grafico, aes(TotalSteps, VeryActiveMinutes, color = cluster)) +
+  geom_point(alpha = 0.85) +
+  geom_point(
+    data = centros,
+    aes(TotalSteps, VeryActiveMinutes),
+    color = "black",
+    shape = 8,
+    size = 4
+  ) +
+  labs(
+    title = "Grupos de Fitbit y sus centroides",
+    x = "Pasos diarios (estandarizados)",
+    y = "Minutos muy activos diarios (estandarizados)",
+    color = "Grupo"
+  ) +
+  theme_minimal()
+
+# Compara las tres variables usando los centroides estandarizados.
+centros
+```
+
+En el gráfico, el centro del grupo 2 queda por encima y a la derecha del grupo 1. Sus usuarios dan más pasos y acumulan más minutos muy activos. Los minutos sedentarios se ven en la tabla de centroides y son menores en el grupo 2. La mayor diferencia está en los pasos, con una distancia de 1,62 unidades estandarizadas entre los centros. Le siguen los minutos muy activos y los sedentarios, con una diferencia de aproximadamente 1,25 en ambos casos.
+
+## 7. Describir los grupos
+
+```{r perfiles}
+centros$TotalSteps <-
+  centros$TotalSteps * sd(fitbit_usuarios$TotalSteps) +
+  mean(fitbit_usuarios$TotalSteps)
+
+centros$VeryActiveMinutes <-
+  centros$VeryActiveMinutes * sd(fitbit_usuarios$VeryActiveMinutes) +
+  mean(fitbit_usuarios$VeryActiveMinutes)
+
+centros$SedentaryMinutes <-
+  centros$SedentaryMinutes * sd(fitbit_usuarios$SedentaryMinutes) +
+  mean(fitbit_usuarios$SedentaryMinutes)
+
+centros$usuarios <- modelo_fitbit$size
+centros
+```
+
+- **Grupo 1 · Menos activos (19 usuarios).** Dan unos **3.416 pasos al día**, pasan **4 minutos muy activos** y registran **1.123 minutos sedentarios** al día.
+- **Grupo 2 · Más activos (16 usuarios).** Dan unos **10.246 pasos al día**, pasan **34 minutos muy activos** y registran **830 minutos sedentarios** al día.
+
+En promedio, el segundo grupo da unos 6.830 pasos más, acumula 30 minutos más de actividad intensa y registra 293 minutos sedentarios menos al día. Los valores describen los promedios de los grupos durante los días observados.
+
+## 8. Clasificar nuevos usuarios con k-nearest neighbours
+
+Usamos como categorías conocidas los dos grupos del análisis anterior. KNN compara cada caso nuevo con los usuarios conocidos y asigna la categoría que más se repite entre sus vecinos. El número de vecinos de KNN se elige por separado del número de grupos de k-means.
+
+### 8.1. Entrenamiento y validación
+
+Seguimos el ejemplo de clase con una partición 70/30 y los mismos candidatos a número de vecinos. Las etiquetas proceden del clustering de los 35 usuarios. El accuracy de esta partición mide el acuerdo con esas etiquetas y sirve para elegir los vecinos. Su valor depende de esta partición pequeña y de la segmentación ya construida con el histórico completo.
+
+```{r knn-particion}
+library(class)
+
+datos <- fitbit_usuarios[, c(num_cols, "cluster")]
+
+set.seed(67)
+idx_train <- sample(
+  seq_len(nrow(datos)),
+  size = round(0.7 * nrow(datos))
+)
+
+train <- datos[idx_train, ]
+test <- datos[-idx_train, ]
+rm(idx_train)
+
+train_x <- data.frame(
+  TotalSteps = (train$TotalSteps - mean(train$TotalSteps)) /
+    sd(train$TotalSteps),
+  VeryActiveMinutes =
+    (train$VeryActiveMinutes - mean(train$VeryActiveMinutes)) /
+    sd(train$VeryActiveMinutes),
+  SedentaryMinutes =
+    (train$SedentaryMinutes - mean(train$SedentaryMinutes)) /
+    sd(train$SedentaryMinutes)
+)
+train_y <- train$cluster
+
+test_x <- data.frame(
+  TotalSteps = (test$TotalSteps - mean(train$TotalSteps)) /
+    sd(train$TotalSteps),
+  VeryActiveMinutes =
+    (test$VeryActiveMinutes - mean(train$VeryActiveMinutes)) /
+    sd(train$VeryActiveMinutes),
+  SedentaryMinutes =
+    (test$SedentaryMinutes - mean(train$SedentaryMinutes)) /
+    sd(train$SedentaryMinutes)
+)
+test_y <- test$cluster
+```
+
+La normalización sigue la fórmula del profesor. En entrenamiento, prueba y casos nuevos usamos siempre las medias y desviaciones del entrenamiento para comparar las observaciones en la misma escala.
+
+### 8.2. Elegir el número de vecinos
+
+```{r knn-evaluacion}
+valores_k <- c(1, 3, 5, 7, 9, 11)
+resultados <- data.frame(
+  k = integer(),
+  accuracy = numeric(),
+  stringsAsFactors = FALSE
+)
+matrices_conf <- list()
+
+set.seed(67)
+for (k in valores_k) {
+  pred <- knn(
+    train = train_x,
+    test = test_x,
+    cl = train_y,
+    k = k
+  )
+
+  cm <- table(Real = test_y, Predicho = pred)
+  matrices_conf[[paste0("k=", k)]] <- cm
+  acc <- sum(diag(cm)) / sum(cm)
+
+  resultados <- rbind(
+    resultados,
+    data.frame(k = k, accuracy = acc)
+  )
+}
+
+resultados
+matrices_conf
+
+mejor_k <- resultados$k[which.max(resultados$accuracy)]
+mejor_acc <- max(resultados$accuracy)
+mejor_k
+mejor_acc
+
+plot(
+  resultados$k, resultados$accuracy,
+  type = "b", pch = 19, col = "blue",
+  xlab = "Número de vecinos (k)", ylab = "Accuracy",
+  main = "Selección del número de vecinos"
+)
+abline(v = mejor_k, col = "red", lty = 2, lwd = 2)
+```
+
+Como en el ejemplo, `which.max()` elige el primer máximo. Si varios candidatos empatan, el orden de `valores_k` hace que seleccionemos el menor de ellos. El resultado expresa cuántas etiquetas del clustering reproduce KNN en los usuarios reservados para esta comparación.
+
+### 8.3. Los tres casos nuevos
+
+```{r knn-nuevos}
+nuevos_casos <- data.frame(
+  Id = c("9990000001", "9990000002", "9990000003"),
+  ActivityDate = c("5/1/2016", "5/2/2016", "5/3/2016"),
+  TotalSteps = c(13540, 8420, 17680),
+  TotalDistance = c(9.45, 5.87, 12.30),
+  TrackerDistance = c(9.45, 5.87, 12.30),
+  LoggedActivitiesDistance = c(0, 0, 0),
+  VeryActiveDistance = c(3.20, 0.80, 5.10),
+  ModeratelyActiveDistance = c(1.10, 0.70, 1.80),
+  LightActiveDistance = c(5.15, 4.37, 5.40),
+  SedentaryActiveDistance = c(0, 0, 0),
+  VeryActiveMinutes = c(42, 12, 75),
+  FairlyActiveMinutes = c(24, 18, 41),
+  LightlyActiveMinutes = c(260, 310, 240),
+  SedentaryMinutes = c(820, 1100, 720),
+  Calories = c(2450, 1980, 3015)
+)
+nuevos_casos$ActivityDate <- as.Date(
+  nuevos_casos$ActivityDate, "%m/%d/%Y"
+)
+nuevos_casos
+
+nuevo_norm <- data.frame(
+  TotalSteps = (nuevos_casos$TotalSteps - mean(train$TotalSteps)) /
+    sd(train$TotalSteps),
+  VeryActiveMinutes =
+    (nuevos_casos$VeryActiveMinutes - mean(train$VeryActiveMinutes)) /
+    sd(train$VeryActiveMinutes),
+  SedentaryMinutes =
+    (nuevos_casos$SedentaryMinutes - mean(train$SedentaryMinutes)) /
+    sd(train$SedentaryMinutes)
+)
+
+set.seed(67)
+recomendacion <- knn(
+  train = train_x,
+  test = nuevo_norm,
+  cl = train_y,
+  k = mejor_k
+)
+
+clasificacion <- data.frame(
+  Id = nuevos_casos$Id,
+  nuevos_casos[, num_cols],
+  Grupo = recomendacion
+)
+clasificacion
+```
+
+Conservamos todas las columnas proporcionadas y usamos para la clasificación los pasos, los minutos muy activos y los sedentarios, que definieron los grupos originales. Para cada nuevo usuario solo tenemos un día, mientras que los usuarios históricos están representados por su promedio diario. Por eso la asignación es provisional y convendría revisarla al disponer de más días.
+
+### 8.4. Recomendaciones comerciales
+
+Los mejores resultados en la partición son los de **5 y 7 vecinos**, ambos con 11 aciertos de 11 (100 %). Aplicando la regla del ejemplo del profesor, elegimos **5 vecinos**. Esta puntuación se calculó sobre los mismos 11 usuarios utilizados para elegir el número de vecinos y representa acuerdo con la segmentación previa.
+
+| Usuario | Grupo asignado | Recomendación inicial |
+|------------------------|------------------------|------------------------|
+| 9990000001 | 2 · Más activos | Ofrecer funciones de seguimiento de entrenamientos, objetivos de rendimiento y planes para mantener la actividad. |
+| 9990000002 | 1 · Menos activos | Ofrecer recordatorios de movimiento, retos de pasos y programas de iniciación con objetivos progresivos. |
+| 9990000003 | 2 · Más activos | Ofrecer seguimiento avanzado de sesiones, retos deportivos y planes adaptados a su actividad intensa. |
+
+El primer caso registra 13.540 pasos y 42 minutos muy activos, un perfil próximo a los usuarios más activos. El segundo acumula 8.420 pasos, 12 minutos muy activos y 1.100 minutos sedentarios. Sus cinco vecinos lo sitúan en el grupo menos activo, aunque sus pasos superan la media de ese grupo. El tercero destaca por sus 17.680 pasos y 75 minutos muy activos y se asigna al grupo más activo. Para los casos 1 y 3 propondría inicialmente la misma familia de servicios orientados al entrenamiento y ajustaría los objetivos a cada perfil.
+
+Las propuestas comerciales se basan en la similitud de actividad física. La base contiene información de actividad y carece de compras o preferencias declaradas, por lo que el interés comercial deberá comprobarse con la respuesta a las ofertas.
+
+### 8.5. Comparación con la segmentación vista en clase
+
+En clase, el profesor presentó una solución de cuatro grupos que **yo interpreté como perfiles sedentarios, personas que caminan despacio, personas que hacen footing durante períodos prolongados y personas con actividad de mayor intensidad, como running y sprints.** Las explicaciones sobre desplazamientos en coche o falta de uso del reloj se plantean como posibles interpretaciones de los registros, pero como es lógico, es una conjetura hecha sobre los datos que faltarían por confirmar con más información.
+
+En esta entrega se mantuvieron los dos grupos del análisis anterior para describir perfiles generales con los 35 usuarios disponibles, mientras que en la solución de clase utilizó un código distinto. Con nuestros dos grupos, las recomendaciones distinguen entre usuarios menos activos y más activos. Una segmentación en cuatro perfiles habría permitido proponer servicios más específicos para caminar, hacer footing o entrenar con mayor intensidad. Para asignar esas cuatro categorías a los nuevos casos habría que reproducir primero la segmentación del profesor vista en clase y volver a ejecutar KNN con sus etiquetas.
+
+## Uso de inteligencia artificial
+
+Usé ChatGPT en modo Trabajo (Codex, basado en GPT‑6) principalmente para agilizar mi aprendizaje de R y familiarizarme con RStudio. Le pregunté en qué consiste el método de la silueta y qué hace cada parte del código que lo calcula. Así aprendí otra forma de evaluar el número de grupos cuando el codo del gráfico no es claro. ChatGPT propuso inicialmente usar el número de grupos que daba la mayor silueta media. La decisión final de mantener **k = 2** fue mía. Me basé en el método del codo y en que, con solo 35 usuarios, la solución de ocho grupos dejaba varios grupos de dos personas.
+
+Para esta ampliación también usé el mismo modelo para adaptar el ejemplo de KNN a Fitbit, explicar la normalización, comprobar los resultados y ayudar a redactar las recomendaciones; los dos grupos pecan de ser quizás muy pocos comparados a los 4 que podían explicar mejor los perfiles de los usuarios.

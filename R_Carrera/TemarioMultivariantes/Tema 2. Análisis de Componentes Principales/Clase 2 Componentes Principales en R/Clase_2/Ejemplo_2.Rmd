@@ -1,0 +1,108 @@
+---
+title: "Ejemplo 2"
+author: "Escribe tu nombre"
+date: "Escribe la fecha"
+output:
+  html_document: default
+  pdf_document: default
+  word_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)  
+```
+
+Vamos a resolver uno de los problemas de CP mediante un archivo .Rmd
+
+```{r}
+
+rm(list=ls()) ## limpia la base de datos del R
+cat("\014") ## limpia la pantalla del R
+setwd("C:/Users/uib/")
+load("satisfaccion.RData")
+```
+
+Como puedes observar, al compilar tu documento aparecen las sentencias de `R` y el output que te da el programa.
+
+En este caso, en tu documento final te aparece el código de `R`, el output numérico de la función `eda` y el output gráfico de la función `eda`.
+
+<center style="color: green;font-size: 150%">
+__Utiliza este documento para presentar las prácticas de una manera sencilla y bonita__.
+</center>
+
+
+(1) Calcula la matriz de correlación. ¿Por qué hay muchos NAs? Modifica algún parámetro de
+la función "cor()" para corregir este problema.
+```{r}
+datos = pcegt_satisfaccion
+##cor(datos)
+cor(datos, use ="pairwise.complete.obs")
+```
+(2) Usa la función "summary()" en la matriz de correlación para extraer información
+de la correlación entre las variables.
+```{r}
+
+```
+(3) Haz un análisis de CPs. ¿Por qué sale un error? Usa el comando "na.omit" para corregir el error. Presenta el gráfico de sedimentación de las varianzas y la tabla de la varianza explicada
+```{r}
+##acp <- prcomp(datos, center = TRUE, scale = TRUE)
+
+
+screeplot(acp, type = "l", main = "Varianzas de los Componentes Principales",
+          col = "blue", cex.main = 0.8)
+abline(h = 1, lty=5,col="red")
+legend("topright", legend=c("Valor propio= 1"),
+       col=c("red"), lty=5, cex=0.6)
+```
+(4) Basándose en los resultados arriba, ¿cuántos componentes utilizarías? Presenta la 
+matriz de los componentes seleccionados. Comente los resultados.
+```{r}
+
+```
+(5) Calcule la matriz de correlación entre los componentes y las variables. Nómbrala de "corr_cpvar". 
+```{r}
+corr_cpvar = matrix(data = NA, nrow = 28, ncol = 8)
+```
+##Loop#
+```{r}
+
+
+
+```
+Asigna los nombres de las columnas de "corr_cpvar" mediante el comando "colnames"
+```{r}
+colnames(corr_cpvar) <- c("CP1", "CP2", "CP3", "CP4", "CP5", "CP6", "CP7", "CP8")
+```
+Asigna los nombres de las filas de "corr_cpvar" mediante el comando "rownames"
+```{r}
+
+```
+(6) Calcule las comunalidades. Comente los resultados. ¿Convendría añadir más componentes principales?
+```{r}
+
+
+
+```
+(7) Crea una matriz de varianza explicada de los C.P. con las siguientes columnas: (i) Varianza del C.P.; (ii) % de la Varianza Total; y (iii) % Acumulado de la Varianza Total. Nómbrala de "V"
+```{r}
+resumen <- summary(acp)
+cbind(acp$sdev^2, acp$sdev^2/sum(acp$sdev^2)*100, 
+      resumen$importance[3,]*100)
+
+
+colnames(V) <- c("Varianza", "% de la Varianza Total", "% Acumulado de la Varianza Total")
+```
+(8) Crea una matriz con la correlación de los C.P.s en la primera columna y sus comunalidades en la última columna. Nómbrala de "PC"
+```{r} 
+
+
+```
+(9) Exporta los resultados a un archivo de Excel. Nombra el archivo en Excel de "Resultados_EJ4.xlsx".
+```{r}
+library(openxlsx)
+listado_res <- list("Matriz de correlaciones" = cor(datos, use ="pairwise.complete.obs")
+                    , "Varianza Total" = V, 
+                    "Componentes Principales" = PC)
+
+
+```
